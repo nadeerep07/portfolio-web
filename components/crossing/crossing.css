@@ -1,0 +1,1763 @@
+/*
+ * The crossing: one page with nine sections. The 3D canvas stays behind them, and the
+ * sections scroll over it. Two layouts: the text beside the ship, or above it on narrow
+ * screens. The query for narrow screens is the same as NARROW in place.ts.
+ */
+
+:root {
+  color-scheme: light;
+  --ink: #0b2f3a;
+  --paper: #fdf0cf;
+  --red: #d83524;
+  --sun: #ffd23f;
+  --cream: #fff8e4;
+  --deep: 5 52 62;
+  --sky: #a1dae3;
+  --mist: #f2f8dc;
+  --display: var(--font-rakkas), Georgia, serif;
+  --body: var(--font-anek), "Noto Sans Malayalam", system-ui, sans-serif;
+  --nav: 92px;
+  --pad: max(clamp(20px, 4.6vw, 72px), env(safe-area-inset-left), env(safe-area-inset-right));
+  --foot: calc(var(--nav) + env(safe-area-inset-bottom));
+  /* where the buttons in the header end */
+  --head: calc(64px + env(safe-area-inset-top));
+  /* darkens the foot of the scene, so that the white text there reads well */
+  --floor: linear-gradient(
+    to top,
+    rgb(var(--deep) / 0.9),
+    rgb(var(--deep) / 0.68) calc(var(--foot) / 2 + 55px),
+    transparent calc(var(--foot) + 110px)
+  );
+}
+:root[data-sky="sunrise"] {
+  --sky: #bae0d2;
+  --mist: #fdf0cf;
+}
+:root[data-sky="sunset"] {
+  --sky: #f59c86;
+  --mist: #fff2c9;
+}
+:root[data-sky="night"] {
+  color-scheme: dark;
+  --ink: #fdf3da;
+  --paper: #123049;
+  --deep: 3 18 36;
+  --sky: #122d4d;
+  --mist: #5b3f82;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  min-width: 0;
+}
+html {
+  background: var(--sky);
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  color: var(--ink);
+  font: 450 18px/1.45 var(--body);
+}
+[hidden] {
+  display: none !important;
+}
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- the scene and the sections in front of it ---------- */
+
+.stage {
+  position: fixed;
+  inset: 0;
+}
+.stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/*
+ * Safari on phones colours the strip behind the clock and its own bar like the fixed lines at the edges
+ * of the page. It overlooks lines of 4px and less.
+ */
+.edge {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 5;
+  display: none;
+  height: 6px;
+  pointer-events: none;
+}
+.edge + .edge {
+  inset: auto 0 0;
+}
+@supports (-webkit-touch-callout: none) {
+  .edge {
+    display: block;
+  }
+}
+/* closes in when a visitor hurries on, and lifts when the ship has caught up */
+.haze {
+  position: absolute;
+  inset: 0;
+  background: var(--mist);
+  visibility: hidden;
+}
+/* keeps the white text at the bottom readable */
+.stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--floor);
+}
+
+main {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden auto;
+  overscroll-behavior: none;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+}
+main::-webkit-scrollbar {
+  display: none;
+}
+[data-mode="live"] main {
+  touch-action: pan-y pinch-zoom;
+  cursor: grab;
+}
+[data-mode="live"] main:active {
+  cursor: grabbing;
+}
+[data-mode="live"] main.hit {
+  cursor: pointer;
+}
+
+/* text that runs past the screen fades before it reaches the header and the route */
+@property --start {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+[data-mode="live"] main.tall {
+  mask-image: linear-gradient(
+    rgb(0 0 0 / var(--start)) calc(var(--head) - 10px),
+    #000 calc(var(--head) + 8px),
+    #000 calc(100% - var(--foot) - 10px),
+    transparent calc(100% - var(--foot) + 4px)
+  );
+  transition: --start 0.2s;
+}
+[data-mode="live"] main.scrolled {
+  --start: 0;
+}
+
+section {
+  position: relative;
+  z-index: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-height: 100%;
+  padding: clamp(88px, 14.5vh, 150px) var(--pad) calc(var(--foot) + 14px);
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  outline: 0;
+}
+/* a section takes the focus when the visitor sails there, but only controls show it */
+section:focus-visible {
+  outline: 0;
+}
+section > :not(.view) {
+  cursor: auto;
+}
+.view {
+  flex: 1 1 0;
+  align-self: stretch;
+  pointer-events: none;
+}
+.view > * {
+  pointer-events: auto;
+}
+
+/*
+ * The still picture of a section, shown until the scene is live, or for good without it. It also gives
+ * a section that is taller than the screen a second place to rest, at its end.
+ */
+section::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  scroll-snap-align: end;
+  background: 75% center / cover no-repeat;
+}
+.pictured {
+  --wide: var(--wide-day);
+  --tall: var(--tall-day);
+}
+[data-sky="sunrise"] .pictured {
+  --wide: var(--wide-sunrise);
+  --tall: var(--tall-sunrise);
+}
+[data-sky="sunset"] .pictured {
+  --wide: var(--wide-sunset);
+  --tall: var(--tall-sunset);
+}
+[data-sky="night"] .pictured {
+  --wide: var(--wide-night);
+  --tall: var(--tall-night);
+}
+.pictured::before {
+  background-image: var(--floor), var(--wide);
+}
+/* fades out over the 3D scene, but is back at once when the scene goes */
+[data-mode="live"] section::before {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.7s,
+    visibility 0s 0.7s;
+}
+
+/* the wave that hides the change between the sea and the map is drawn in here */
+.swell {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  visibility: hidden;
+}
+.swell canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* ---------- text and controls ---------- */
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font: 400 clamp(38px, 4.5vw, 72px) / 0.95 var(--display);
+  letter-spacing: -0.005em;
+  text-wrap: balance;
+}
+h1 {
+  max-width: 9em;
+  font-size: clamp(44px, 5vw, 84px);
+}
+h1 span {
+  white-space: nowrap;
+}
+h2 {
+  max-width: 9.6em;
+}
+p {
+  max-width: min(24.5em, 39vw);
+  margin: 18px 0 0;
+  font-size: 20px;
+  text-wrap: pretty;
+}
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+a,
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 26px;
+}
+.button {
+  display: inline-block;
+  padding: 12px 24px 10px;
+  border-radius: 999px;
+  background: var(--red);
+  color: #fff;
+  font-size: 18px;
+  font-weight: 680;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.button:focus-visible {
+  border-radius: 999px;
+}
+.plain {
+  background: color-mix(in srgb, var(--paper) 82%, transparent);
+  box-shadow: inset 0 0 0 2px currentColor;
+  color: var(--ink);
+}
+
+/* a text that opens under its button */
+.fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.4s;
+}
+.fold > * {
+  max-width: none;
+  margin: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+.fold p {
+  max-width: none;
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.4;
+}
+[data-open="true"] .fold {
+  grid-template-rows: 1fr;
+}
+[data-open="true"] .fold > * {
+  visibility: visible;
+}
+
+/* ---------- header ---------- */
+
+header {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  padding: calc(18px + env(safe-area-inset-top)) var(--pad) 18px;
+  font-size: 16px;
+  font-weight: 560;
+  pointer-events: none;
+}
+header > * {
+  pointer-events: auto;
+}
+.name {
+  font: 400 30px/1 var(--display);
+  white-space: nowrap;
+}
+header .button {
+  margin-left: auto;
+}
+/* ---------- about ---------- */
+
+.facts {
+  display: flex;
+  gap: clamp(18px, 2.6vw, 40px);
+  max-width: 40vw;
+  margin-top: 26px;
+}
+.facts li {
+  flex: 1;
+}
+.facts a {
+  display: block;
+  font-size: 17px;
+  font-weight: 520;
+  line-height: 1.3;
+}
+.facts b {
+  display: block;
+  margin-bottom: 2px;
+  font: 400 clamp(38px, 3.8vw, 58px) / 1 var(--display);
+}
+.facts a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+/* ---------- how I build ---------- */
+
+.steps {
+  width: min(440px, 37vw);
+  margin-top: clamp(14px, 2.6vh, 28px);
+}
+.steps button {
+  display: block;
+  width: 100%;
+  padding: 9px 0 7px;
+  font-size: 21px;
+  font-weight: 660;
+  line-height: 1.25;
+}
+.steps b {
+  margin-right: 6px;
+  font: 400 25px/1.1 var(--display);
+}
+.steps li {
+  opacity: 0.78;
+  transition: opacity 0.3s;
+}
+.steps [data-open="true"] {
+  opacity: 1;
+}
+.steps .fold p {
+  padding-bottom: 3px;
+}
+
+/* ---------- apps ---------- */
+
+.title {
+  max-width: none;
+  font-size: clamp(46px, 6vw, 96px);
+}
+.title.long {
+  font-size: clamp(34px, 4.5vw, 72px);
+}
+#apps p {
+  max-width: min(24em, 38vw);
+}
+form input,
+.price input {
+  width: 100%;
+  height: 50px;
+  padding: 4px 16px 0;
+  border: 0;
+  border-radius: 12px;
+  background: #fffaf0;
+  box-shadow: inset 0 0 0 2px #0b2f3a;
+  color: #0b2f3a;
+  font: 560 20px/1 var(--body);
+}
+form input::placeholder {
+  color: #5d7178;
+  opacity: 1;
+}
+.picker {
+  display: flex;
+  gap: 10px;
+}
+.picker button {
+  width: 54px;
+  height: 54px;
+  overflow: hidden;
+  border-radius: 15px;
+  background: #fff;
+  opacity: 0.9;
+  transition: transform 0.25s;
+}
+.picker img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.picker button:hover {
+  transform: translateY(-4px);
+}
+.picker [aria-pressed="true"] {
+  transform: translateY(-8px);
+  opacity: 1;
+  box-shadow:
+    0 0 0 3px var(--paper),
+    0 0 0 6px var(--ink);
+}
+.phone {
+  position: absolute;
+  top: 12%;
+  left: 71.5%;
+  height: 68%;
+  aspect-ratio: 2 / 4.16;
+  padding: calc(68vh * 0.013);
+  overflow: hidden;
+  border-radius: calc(68vh * 0.075);
+  background: #191512;
+  box-shadow:
+    0 0 0 3px #c9c2b6,
+    0 24px 50px rgb(0 0 0 / 0.35);
+  font-family: var(--body);
+  transform: translateX(-50%);
+}
+.phone > * {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: calc(68vh * 0.062);
+  object-fit: cover;
+}
+
+/* ---------- the stack ---------- */
+
+#stack h2 {
+  max-width: 6em;
+}
+#stack p {
+  max-width: min(19em, 28vw);
+}
+/* the buttons stand in the water, above their list. Yellow: the rooms that are lit */
+#stack .chips {
+  position: relative;
+  margin-bottom: 14px;
+}
+#stack .chips button {
+  background: rgb(var(--deep) / 0.6);
+  color: var(--cream);
+}
+#stack .chips [aria-pressed="true"] {
+  background: var(--sun);
+  color: #0b2f3a;
+}
+/* as tall as the longest list, so that the buttons above it stay where they are */
+.rooms {
+  position: relative;
+  width: min(430px, 32vw);
+  min-height: 123px;
+  color: var(--cream);
+}
+/* the pressed button says the same */
+.rooms h3 {
+  position: absolute;
+  clip-path: inset(50%);
+}
+/* deeper water behind the buttons and the list. It fades out above them, and towards the ship */
+.rooms::before {
+  content: "";
+  position: absolute;
+  inset: -130px -110px -30px calc(-1 * var(--pad));
+  z-index: -1;
+  background: linear-gradient(transparent, rgb(var(--deep) / 0.62) 110px);
+  mask-image: linear-gradient(to left, transparent, #000 140px);
+}
+.tool h3 {
+  font-size: 34px;
+  line-height: 1.05;
+}
+.rooms li {
+  display: grid;
+  grid-template-columns: 5.4em 1fr;
+  gap: 0 10px;
+  margin-top: 7px;
+  font-size: 17.5px;
+  font-weight: 480;
+  line-height: 1.35;
+}
+.rooms b {
+  font-weight: 680;
+}
+.rooms [data-lit="true"] b {
+  color: var(--sun);
+}
+.tool p {
+  max-width: none !important;
+  margin-top: 8px;
+  font-size: 18px;
+  font-weight: 480;
+  line-height: 1.4;
+}
+/* the scene hangs these labels on the ship and on the map */
+.tag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  padding: 7px 11px 5px;
+  border-radius: 9px;
+  background: #fdf0cf;
+  color: #0b2f3a;
+  font-size: 16px;
+  font-weight: 660;
+  line-height: 1.1;
+  white-space: nowrap;
+  visibility: hidden;
+}
+.tag[aria-pressed="true"],
+.tag:hover {
+  background: var(--sun);
+}
+.tag:focus-visible {
+  outline-color: #fff;
+}
+
+/* ---------- open source ---------- */
+
+.packs {
+  width: min(500px, 39vw);
+  margin-top: clamp(12px, 2.4vh, 24px);
+}
+.packs li + li {
+  margin-top: 4px;
+}
+.packs h3 {
+  max-width: none;
+  font: inherit;
+}
+.packs h3 button {
+  width: 100%;
+  padding: 8px 0 5px;
+}
+.packs b {
+  margin-right: 6px;
+  font: 400 30px/1.1 var(--display);
+}
+.packs i {
+  font-size: 18px;
+  font-style: normal;
+  font-weight: 600;
+}
+.packs [data-open="false"] {
+  opacity: 0.84;
+}
+/* room for the outline of a focused button */
+.packs .fold > div {
+  margin: 0 -6px;
+  padding: 0 6px;
+}
+.packs .row {
+  gap: 10px;
+  margin: 12px 0 10px;
+}
+.packs .button {
+  padding: 9px 20px 7px;
+  font-size: 17px;
+}
+.install {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: #0b2f3a;
+  color: #fff8e4;
+}
+.install code {
+  overflow-wrap: anywhere;
+  font:
+    500 16px/1.3 ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
+}
+.install span {
+  color: var(--sun);
+  font-size: 16px;
+  font-weight: 680;
+}
+[data-sky="night"] .install {
+  box-shadow: inset 0 0 0 1.5px rgb(253 243 218 / 0.4);
+}
+.price {
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 14px;
+  padding: 7px 24px 7px 20px;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--paper) 78%, transparent);
+  font-weight: 680;
+  white-space: nowrap;
+}
+.price input {
+  width: 150px;
+  height: 46px;
+}
+.price output {
+  font: 400 27px/1 var(--display);
+}
+
+/* ---------- tools ---------- */
+
+#tools h2 {
+  max-width: 7.6em;
+}
+.tool {
+  width: min(430px, 36vw);
+  min-height: 104px;
+  margin-top: clamp(16px, 3.4vh, 34px);
+}
+.names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  width: min(440px, 33vw);
+  margin-top: clamp(8px, 2vh, 20px);
+}
+.names button {
+  padding: 5px 0 3px;
+  font-size: 17px;
+  font-weight: 560;
+  line-height: 1.3;
+}
+.names [aria-pressed="true"] {
+  font-weight: 760;
+  text-decoration: underline var(--red) 3px;
+  text-underline-offset: 5px;
+}
+.for-touch,
+.for-stills {
+  display: none;
+}
+
+/* ---------- work ---------- */
+
+/* mist behind the text, so that it reads over the map. It ends above the route. */
+#work {
+  clip-path: inset(0 0 calc(var(--foot) - 6px));
+}
+.bank {
+  position: absolute;
+  inset: 0 0 calc(var(--foot) - 6px);
+  z-index: -1;
+  pointer-events: none;
+}
+.bank i {
+  position: absolute;
+  left: -14vh;
+  height: calc(17.2% + 1.2vh);
+  border-radius: 999px;
+  background: var(--mist);
+}
+.bank i:nth-child(1) {
+  top: -1vh;
+  width: calc(38vw + 14vh);
+}
+.bank i:nth-child(2) {
+  top: 16.6%;
+  width: calc(47vw + 14vh);
+}
+.bank i:nth-child(3) {
+  top: 33.3%;
+  width: calc(42vw + 14vh);
+}
+.bank i:nth-child(4) {
+  top: 50%;
+  width: calc(49vw + 14vh);
+}
+.bank i:nth-child(5) {
+  top: 66.6%;
+  width: calc(40vw + 14vh);
+}
+.bank i:nth-child(6) {
+  top: 83.3%;
+  width: calc(45vw + 14vh);
+}
+.jobs {
+  width: min(460px, 37vw);
+  margin-top: clamp(10px, 2.4vh, 26px);
+}
+.jobs button {
+  display: block;
+  width: 100%;
+  padding: 9px 0 6px;
+}
+.jobs b {
+  display: block;
+  font: 400 27px/1.1 var(--display);
+}
+.jobs i {
+  font-size: 17px;
+  font-style: normal;
+  font-weight: 560;
+}
+.jobs .fold p {
+  font-size: 17px;
+}
+.jobs [data-open="false"] {
+  opacity: 0.8;
+}
+.certificates h3 {
+  font: 680 17px/1.45 var(--body);
+}
+.certificates .row {
+  flex-wrap: nowrap;
+  gap: 10px;
+  margin-top: 6px;
+}
+.certificates button {
+  width: 92px;
+  height: 66px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ink) 55%, transparent);
+  transition: transform 0.25s;
+}
+.certificates button:hover {
+  transform: translateY(-5px) rotate(-1.5deg);
+}
+.certificates button img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+dialog {
+  max-width: min(860px, 94vw);
+  max-height: 92%;
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 18px;
+  background: #fffaf0;
+  color: #0b2f3a;
+}
+dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+dialog::backdrop {
+  background: rgb(3 24 34 / 0.78);
+}
+dialog img {
+  display: block;
+  flex: 1 1 auto;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  background: #fff;
+  object-fit: contain;
+}
+dialog form {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: auto;
+  margin: 0;
+  padding: 14px 16px 14px 20px;
+  line-height: 1.3;
+}
+
+/* ---------- start a project ---------- */
+
+#start h2 {
+  max-width: 8em;
+}
+#start form {
+  width: min(480px, 38vw);
+  margin-top: clamp(12px, 2.4vh, 24px);
+}
+#start form > label,
+legend {
+  display: block;
+  margin-bottom: 7px;
+  padding: 0;
+  font-size: 18px;
+  font-weight: 680;
+}
+fieldset {
+  margin: clamp(10px, 2vh, 18px) 0 0;
+  padding: 0;
+  border: 0;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chips button {
+  padding: 9px 16px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--paper) 60%, transparent);
+  box-shadow: inset 0 0 0 2px currentColor;
+  font-size: 17px;
+  font-weight: 620;
+}
+.chips [aria-pressed="true"] {
+  background: var(--ink);
+  box-shadow: none;
+  color: var(--paper);
+}
+#start .row {
+  margin-top: clamp(14px, 2.6vh, 26px);
+}
+footer {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-self: stretch;
+  gap: 0 24px;
+  color: var(--cream);
+  font-size: 16px;
+  font-weight: 600;
+}
+footer::before {
+  content: "";
+  position: absolute;
+  inset: -44px calc(-1 * var(--pad)) calc(-14px - var(--foot));
+  z-index: -1;
+  background: linear-gradient(transparent, rgb(var(--deep) / 0.72) 50%);
+}
+footer a {
+  padding: 8px 0;
+}
+footer a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+#stack .chips :focus-visible,
+footer :focus-visible,
+.route :focus-visible {
+  outline-color: var(--cream);
+}
+
+/* ---------- the route at the bottom ---------- */
+
+.route {
+  --side: calc(var(--pad) - 40px);
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 4;
+  display: grid;
+  grid-template-columns: repeat(var(--stops), 1fr);
+  height: var(--foot);
+  padding: 0 var(--side) env(safe-area-inset-bottom);
+  color: #fff;
+}
+.route a {
+  position: relative;
+  display: block;
+  padding-top: 44px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+}
+.route a::before {
+  content: "";
+  position: absolute;
+  top: 25px;
+  left: 50%;
+  width: 13px;
+  height: 13px;
+  margin-left: -6.5px;
+  border-radius: 50%;
+  background: #fff;
+}
+.route a + a::after {
+  content: "";
+  position: absolute;
+  top: 30px;
+  right: calc(50% + 12px);
+  left: calc(-50% + 12px);
+  border-top: 3px dotted rgb(255 255 255 / 0.72);
+}
+.route [aria-current] {
+  color: var(--sun);
+  font-weight: 740;
+}
+.route [aria-current]::before {
+  background: var(--sun);
+}
+.boat {
+  position: absolute;
+  top: -7px;
+  left: calc(var(--side) - 24px);
+  z-index: 1;
+  pointer-events: none;
+  transform: translateX(calc((100vw - 2 * var(--side)) / var(--stops) * (var(--place, 0) + 0.5)));
+}
+.boat path {
+  transform-origin: 50% 90%;
+  animation: bob 4.6s ease-in-out infinite alternate;
+}
+@keyframes bob {
+  from {
+    transform: translateY(-1.5px) rotate(-3deg);
+  }
+  to {
+    transform: translateY(1.5px) rotate(3deg);
+  }
+}
+
+/* ---------- order of the parts beside the ship ---------- */
+
+#home .view,
+#build .view {
+  order: 1;
+}
+#apps .links {
+  order: 1;
+}
+#apps .view {
+  order: 2;
+}
+#apps .picker {
+  order: 3;
+}
+#open-source .price {
+  order: 1;
+  margin-top: 14px;
+}
+#open-source .view {
+  order: 2;
+}
+#work .jobs {
+  order: 1;
+}
+#work .view {
+  order: 2;
+}
+#work .certificates {
+  order: 3;
+}
+
+/* ---------- without the 3D scene ---------- */
+
+[data-mode="still"] .port {
+  display: none;
+}
+[data-mode="still"] .tags {
+  display: none;
+}
+[data-mode="still"] .for-mouse,
+[data-mode="still"] .for-touch {
+  display: none;
+}
+[data-mode="still"] .for-stills {
+  display: inline;
+}
+/* the pictures scroll with the text, so the header and the route need a ground of their own */
+[data-mode="still"] .route {
+  background: rgb(var(--deep) / 0.94);
+}
+[data-mode="still"]:has(.scrolled) header {
+  background: linear-gradient(var(--mist) 72%, transparent);
+}
+
+/* ---------- smaller windows ---------- */
+
+@media (max-width: 1100px) {
+  .route a {
+    font-size: 14.5px;
+  }
+  .picker button {
+    width: 46px;
+    height: 46px;
+  }
+}
+
+@media (max-height: 800px) {
+  :root {
+    --nav: 78px;
+    --head: calc(59px + env(safe-area-inset-top));
+  }
+  section {
+    padding-top: clamp(74px, 12.5vh, 96px);
+  }
+  h1 {
+    font-size: clamp(38px, min(5vw, 9.6vh), 84px);
+  }
+  h2 {
+    font-size: clamp(34px, min(4.5vw, 8.6vh), 72px);
+  }
+  .title {
+    font-size: clamp(38px, min(6vw, 11vh), 96px);
+  }
+  p {
+    margin-top: 12px;
+    font-size: 18px;
+  }
+  .row,
+  .facts {
+    margin-top: 16px;
+  }
+  .button {
+    padding: 10px 20px 8px;
+    font-size: 17px;
+  }
+  .steps button {
+    padding: 6px 0 4px;
+    font-size: 19px;
+  }
+  .steps b {
+    font-size: 22px;
+  }
+  .steps .fold p {
+    font-size: 16.5px;
+  }
+  .tool {
+    min-height: 84px;
+    margin-top: 12px;
+  }
+  .names button {
+    padding: 3px 0 2px;
+    font-size: 16px;
+  }
+  .packs {
+    margin-top: 8px;
+  }
+  .packs h3 button {
+    padding: 5px 0 3px;
+  }
+  .packs b {
+    font-size: 25px;
+  }
+  .packs i,
+  .packs .fold p {
+    font-size: 16.5px;
+  }
+  .install {
+    margin-top: 8px;
+    padding: 9px 14px;
+  }
+  .packs .row {
+    margin: 8px 0;
+  }
+  #open-source .price {
+    margin-top: 8px;
+  }
+  .price input {
+    height: 42px;
+  }
+  .jobs button {
+    padding: 6px 0 4px;
+  }
+  .jobs b {
+    font-size: 23px;
+  }
+  .jobs i,
+  .jobs .fold p {
+    font-size: 16px;
+  }
+  .certificates button {
+    width: 78px;
+    height: 54px;
+  }
+  #start form {
+    margin-top: 8px;
+  }
+  #start form > label,
+  legend {
+    margin-bottom: 4px;
+    font-size: 16px;
+  }
+  #start form > input {
+    height: 44px;
+  }
+  fieldset {
+    margin-top: 9px;
+  }
+  .chips button {
+    padding: 7px 14px 5px;
+    font-size: 16px;
+  }
+  #start .row {
+    margin-top: 12px;
+  }
+  .route a {
+    padding-top: 38px;
+  }
+  .route a::before {
+    top: 20px;
+  }
+  .route a + a::after {
+    top: 25px;
+  }
+  .boat {
+    top: -12px;
+  }
+}
+
+/* ---------- a phone on its side: the text scrolls beside the ship, on a bank of mist ---------- */
+
+@media (max-height: 540px) {
+  :root {
+    --nav: 44px;
+    --head: calc(54px + env(safe-area-inset-top));
+  }
+  main {
+    scroll-snap-type: y proximity;
+  }
+  section {
+    scroll-snap-stop: normal;
+    padding-top: calc(64px + env(safe-area-inset-top));
+  }
+  section:not(#work)::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 calc(var(--foot) - 8px);
+    z-index: -1;
+    background: linear-gradient(90deg, var(--mist) 26%, transparent 56%);
+    mask-image: linear-gradient(#000 calc(100% - 22px), transparent);
+    opacity: 0.88;
+  }
+  .rooms,
+  footer {
+    color: var(--ink);
+  }
+  #stack .chips button {
+    background: color-mix(in srgb, var(--paper) 60%, transparent);
+    color: var(--ink);
+  }
+  #stack .chips [aria-pressed="true"] {
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .rooms [data-lit="true"] b {
+    color: inherit;
+    text-decoration: underline 2px;
+    text-underline-offset: 3px;
+  }
+  .rooms::before,
+  footer::before {
+    display: none;
+  }
+  header {
+    padding-block: calc(10px + env(safe-area-inset-top)) 10px;
+  }
+  .name {
+    font-size: 24px;
+  }
+  header .button {
+    padding: 8px 16px 6px;
+    font-size: 15px;
+  }
+  h1 {
+    font-size: 36px;
+  }
+  h2,
+  .title,
+  .title.long {
+    font-size: 32px;
+  }
+  p,
+  .rooms li,
+  .tool p {
+    font-size: 16px;
+  }
+  .view {
+    min-height: 14px;
+  }
+  .route a {
+    padding-top: 24px;
+    font-size: 0;
+  }
+  .route [aria-current] {
+    font-size: 13px;
+  }
+  .route a::before {
+    top: 9px;
+    width: 10px;
+    height: 10px;
+    margin-left: -5px;
+  }
+  .route a + a::after {
+    top: 13px;
+  }
+  .boat {
+    top: -18px;
+    width: 38px;
+    margin-left: 5px;
+  }
+}
+
+/* ---------- narrow screens: the text above the ship, the controls below it ---------- */
+
+@media (max-aspect-ratio: 9/10), (max-width: 760px) and (max-aspect-ratio: 13/10), (max-width: 540px) {
+  :root {
+    --nav: 62px;
+    --head: calc(52px + env(safe-area-inset-top));
+    --floor: linear-gradient(
+      to top,
+      rgb(var(--deep) / 0.88),
+      rgb(var(--deep) / 0.7) calc(var(--foot) / 2 + 35px),
+      transparent calc(var(--foot) + 70px)
+    );
+  }
+  body {
+    font-size: 17px;
+  }
+  section {
+    padding: calc(68px + env(safe-area-inset-top)) var(--pad) calc(var(--foot) + 10px);
+  }
+  section::before {
+    background-position: center 40%;
+  }
+  .pictured::before {
+    background-image: var(--floor), var(--tall);
+  }
+  .view {
+    flex: 1 0 clamp(170px, 27vh, 300px);
+    order: 0 !important;
+  }
+  section > * {
+    order: 0 !important;
+  }
+
+  h1 {
+    font-size: min(11.9vw, 72px);
+  }
+  h2,
+  .title,
+  .title.long {
+    font-size: clamp(33px, 10vw, 60px);
+  }
+  p,
+  #apps p,
+  #stack p {
+    max-width: 27em;
+    margin-top: 8px;
+    font-size: 17px;
+    line-height: 1.36;
+  }
+  .row {
+    gap: 8px;
+    margin-top: 14px;
+  }
+  #home .row,
+  .links,
+  form .row {
+    align-self: stretch;
+  }
+  #home .button,
+  .links .button,
+  form .row .button {
+    flex: 1 1 auto;
+    padding: 12px 12px 10px;
+    font-size: 16px;
+    text-align: center;
+  }
+
+  header {
+    gap: 10px;
+    padding: calc(10px + env(safe-area-inset-top)) var(--pad) 10px;
+    font-size: 15px;
+  }
+  .name {
+    font-size: 25px;
+  }
+  header .button {
+    padding: 12px 15px 9px;
+    font-size: 15px;
+  }
+
+  .facts {
+    align-self: stretch;
+    gap: 14px;
+    max-width: none;
+    margin-top: 12px;
+  }
+  .facts a {
+    font-size: 15px;
+    line-height: 1.25;
+  }
+  .facts b {
+    font-size: 34px;
+  }
+
+  .steps {
+    align-self: stretch;
+    width: auto;
+    margin-top: 6px;
+  }
+  .steps button {
+    padding: 6px 0 3px;
+    font-size: 17px;
+  }
+  .steps b {
+    font-size: 20px;
+  }
+  .steps .fold p {
+    font-size: 16px;
+  }
+
+  .packs {
+    align-self: stretch;
+    width: auto;
+    margin-top: 6px;
+  }
+  .packs li + li {
+    margin-top: 0;
+  }
+  .packs h3 button {
+    padding: 6px 0 3px;
+  }
+  .packs b {
+    font-size: 23px;
+  }
+  .packs i {
+    font-size: 16px;
+  }
+  .packs .fold p {
+    font-size: 16px;
+    line-height: 1.34;
+  }
+  .install {
+    margin-top: 8px;
+    padding: 10px 14px;
+  }
+  .install code {
+    font-size: 14.5px;
+  }
+  .packs .row {
+    flex-wrap: nowrap;
+    gap: 6px;
+    margin: 8px 0 6px;
+  }
+  .packs .button {
+    flex: 1 1 auto;
+    padding: 11px 8px 8px;
+    font-size: 15.5px;
+    text-align: center;
+  }
+  #open-source .price {
+    align-self: stretch;
+    gap: 9px;
+    margin-top: 0;
+    padding: 5px 10px 5px 14px;
+    border-radius: 17px;
+    font-size: min(17px, 4.2vw);
+  }
+  .price input {
+    width: clamp(78px, 24vw, 104px);
+    height: 44px;
+    padding: 4px 13px 0;
+    font-size: 18px;
+  }
+  .price output {
+    overflow: hidden;
+    font-size: clamp(14.5px, 5.4vw - 2.6px, 21px);
+    text-overflow: ellipsis;
+  }
+  .links {
+    margin-top: 0;
+  }
+  .picker {
+    align-self: stretch;
+    justify-content: space-between;
+    gap: 4px;
+    margin-top: 14px;
+  }
+  .picker button {
+    width: min(44px, 8.9vw);
+    height: min(44px, 8.9vw);
+    border-radius: 10px;
+  }
+  .picker [aria-pressed="true"] {
+    transform: translateY(-4px);
+    box-shadow:
+      0 0 0 2px var(--paper),
+      0 0 0 4px var(--ink);
+  }
+  #apps .view {
+    position: relative;
+  }
+  .phone {
+    --size: 27vh;
+    top: 2%;
+    left: 50%;
+    height: 96%;
+    padding: 4px;
+    border-radius: 24px;
+  }
+  .phone > * {
+    border-radius: 20px;
+  }
+
+  #stack h2 {
+    max-width: none;
+  }
+  #stack .chips {
+    margin-bottom: 8px;
+  }
+  .rooms {
+    align-self: stretch;
+    width: auto;
+    min-height: 93px;
+  }
+  .rooms::before {
+    right: calc(-1 * var(--pad));
+    mask-image: none;
+  }
+  .rooms li {
+    grid-template-columns: 4.9em 1fr;
+    margin-top: 2px;
+    font-size: 16px;
+    line-height: 1.32;
+  }
+  .tool h3 {
+    font-size: 27px;
+  }
+  .tool p {
+    margin-top: 3px !important;
+    font-size: 16.5px !important;
+    line-height: 1.35;
+  }
+  .tag {
+    padding: 8px 9px 6px;
+    font-size: 14.5px;
+  }
+  .port:not([aria-pressed="true"]) span {
+    display: none;
+  }
+
+  .tool {
+    align-self: stretch;
+    width: auto;
+    min-height: 78px;
+    margin-top: 8px;
+  }
+  /* on a phone the flags themselves are the buttons; this list stays for screen readers */
+  .crossing:not([data-mode="still"]) .names {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .names {
+    width: auto;
+    margin-top: 4px;
+  }
+
+  .jobs {
+    align-self: stretch;
+    width: auto;
+    margin: 0 0 12px;
+  }
+  .jobs button {
+    padding: 6px 0 3px;
+  }
+  .jobs b {
+    font-size: 22px;
+  }
+  .jobs i,
+  .jobs .fold p {
+    font-size: 15.5px;
+    line-height: 1.36;
+  }
+  .jobs [data-open="false"] i {
+    display: none;
+  }
+  .bank i:nth-child(1) {
+    width: calc(66vw + 14vh);
+  }
+  .bank i:nth-child(n + 2) {
+    display: none;
+  }
+  /* here the mist starts at the jobs, however long their text is */
+  .jobs {
+    position: relative;
+  }
+  .jobs::before,
+  .jobs::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    background: var(--mist);
+  }
+  .jobs::before {
+    inset: -18px calc(-1 * var(--pad)) -100vh;
+  }
+  .jobs::after {
+    top: -58px;
+    left: -14vh;
+    width: calc(44vw + 14vh);
+    height: 80px;
+    border-radius: 999px;
+  }
+  .certificates {
+    align-self: stretch;
+  }
+  .certificates .row {
+    margin-top: 2px;
+  }
+  .certificates button {
+    flex: 1;
+    width: auto;
+    height: clamp(44px, 7vh, 62px);
+  }
+
+  #start form {
+    align-self: stretch;
+    width: auto;
+    margin-top: 8px;
+  }
+  #start form > label,
+  legend {
+    margin-bottom: 4px;
+    font-size: 16px;
+  }
+  #start form > input {
+    height: 46px;
+    font-size: 18px;
+  }
+  fieldset {
+    margin-top: 9px;
+  }
+  .chips {
+    gap: 6px;
+  }
+  .chips button {
+    padding: 11px 12px 8px;
+    font-size: 15.5px;
+  }
+  #start .row {
+    margin-top: 12px;
+  }
+  footer {
+    gap: 0 16px;
+    font-size: 15px;
+  }
+
+  .route {
+    --side: 8px;
+  }
+  .route a {
+    padding-top: 36px;
+    font-size: 0;
+  }
+  .route [aria-current] {
+    display: grid;
+    justify-content: center;
+    font-size: 14.5px;
+    white-space: nowrap;
+  }
+  .route a::before {
+    top: 16px;
+  }
+  .route a + a::after {
+    top: 21px;
+  }
+  .boat {
+    top: -15px;
+  }
+}
+
+/* most phones, once their browser has taken its bars from the screen */
+@media (max-aspect-ratio: 9/10) and (max-height: 720px) {
+  .view {
+    flex-basis: clamp(126px, 25vh, 180px);
+  }
+  #build h2 {
+    max-width: none;
+    font-size: min(8.8vw, 40px);
+    white-space: nowrap;
+  }
+  .tag {
+    padding: 7px 7px 5px;
+    font-size: 13.5px;
+  }
+}
+/* small phones: the labels of the rooms leave each other free */
+@media (max-aspect-ratio: 9/10) and (max-height: 680px) {
+  #stack .tag {
+    padding: 5px 5px 3px;
+    font-size: 12.5px;
+  }
+}
+@media (max-aspect-ratio: 9/10) and (max-height: 650px) {
+  /* "Files" moves away from "Databases" */
+  #stack .tag:nth-child(6) {
+    margin-left: 14px;
+  }
+}
+
+/* on narrow screens the still pictures begin in mist, so that long texts read well above them */
+@media (max-aspect-ratio: 9/10), (max-width: 760px) and (max-aspect-ratio: 13/10), (max-width: 540px) {
+  [data-mode="still"] :is(#build, #stack, #open-source, #tools) {
+    clip-path: inset(0);
+  }
+  [data-mode="still"] :is(#build, #stack, #open-source, #tools) .view {
+    position: relative;
+  }
+  [data-mode="still"] :is(#build, #stack, #open-source, #tools) .view::before {
+    content: "";
+    position: absolute;
+    inset: auto calc(-1 * var(--pad)) calc(100% - 40px);
+    z-index: -1;
+    height: 100vh;
+    background: linear-gradient(to top, transparent, var(--mist) 44px);
+    opacity: 0.9;
+  }
+  /* the links stand higher than the dark foot of the picture */
+  [data-mode="still"] #start {
+    --floor: linear-gradient(
+      to top,
+      rgb(var(--deep) / 0.9),
+      rgb(var(--deep) / 0.78) calc(var(--foot) + 46px),
+      transparent calc(var(--foot) + 150px)
+    );
+  }
+}
+
+@media (max-width: 359px) {
+  header {
+    gap: 6px;
+  }
+  .name {
+    font-size: 21px;
+  }
+  header .button {
+    padding-inline: 10px;
+    font-size: 14px;
+  }
+  #stack .tag {
+    padding: 4px 4px 2px;
+    font-size: 11px;
+  }
+}
+
+@media (hover: none) {
+  .for-mouse {
+    display: none;
+  }
+  .for-touch {
+    display: inline;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@media print {
+  .stage,
+  .route,
+  header {
+    display: none;
+  }
+  main {
+    position: static;
+    overflow: visible;
+  }
+  section {
+    min-height: 0;
+    padding: 20px 0;
+    break-inside: avoid;
+  }
+  section::before,
+  .bank {
+    display: none;
+  }
+}

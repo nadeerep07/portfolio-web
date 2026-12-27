@@ -1,28 +1,39 @@
-import { Navbar } from "@/components/navbar";
-import { Hero } from "@/components/hero";
-import { PortfolioSections } from "@/components/portfolio-sections";
+import { Crossing } from "@/components/crossing/crossing";
 
-export default function Home() {
+/**
+ * Without JavaScript the page reads from top to bottom: every text is open, and the controls that
+ * need a script are gone. Beside the text, each section keeps its still picture.
+ */
+const WITHOUT_SCRIPT = `<style>
+main { scroll-snap-type: none }
+header { justify-content: space-between; background: linear-gradient(var(--mist) 72%, transparent) }
+.route { background: rgb(var(--deep) / 0.94) }
+[hidden], .fold { display: block !important }
+.fold > * { visibility: visible }
+.steps li, .packs li { opacity: 1 !important }
+.boat, .bank, .tags, .price, .install span, .picker, .names, #stack .chips, #tools h2 + p,
+form > :not(.row), section:not(#home) .view, footer::before { display: none !important }
+section:not(#home) { display: block; padding-top: 100px; background: var(--mist); clip-path: none }
+section:not(#home)::before { display: none }
+article + article, .rooms div + div, .tool div + div, .packs, .jobs, .certificates, footer { margin-top: 26px }
+.links { display: flex !important }
+.links::before { content: attr(data-app); width: 100%; font-weight: 700 }
+.rooms, footer { width: auto; color: inherit }
+.rooms h3 { position: static; clip-path: none }
+@media (min-width: 761px) and (min-aspect-ratio: 9/10) {
+  section:not(#home)::before {
+    display: block; position: sticky; top: 0; width: 50vw; height: 100vh;
+    margin: -100px calc(-1 * var(--pad)) -100vh auto; background-image: var(--wide-day);
+    mask-image: linear-gradient(to right, transparent, #000 24%);
+  }
+}
+</style>`;
+
+export default function Page() {
   return (
-    <div className="relative min-h-screen w-full flex flex-col items-center justify-start p-3 sm:p-6 lg:p-10 overflow-x-hidden selection:bg-violet-500/20 selection:text-violet-600 dark:selection:text-violet-300">
-      {/* Outer Ethereal Silk / Pearlescent Background Waves */}
-      <div className="liquid-glass-bg fixed inset-0 pointer-events-none -z-20 transition-colors duration-700" />
-      
-      {/* Dynamic 3D Silk Light Blooms in Corners */}
-      <div className="liquid-orb liquid-orb-violet fixed top-[-12rem] right-[-8rem] h-[34rem] w-[34rem] rounded-full blur-3xl pointer-events-none -z-10" />
-      <div className="liquid-orb liquid-orb-blue fixed bottom-[-14rem] left-[-8rem] h-[32rem] w-[32rem] rounded-full blur-3xl pointer-events-none -z-10" />
-
-      {/* The Central Floating Glass Canvas Container (Matching the Tablet Frame in Pinterest Reference) */}
-      <main className="w-full max-w-[1380px] relative p-4 sm:p-8 lg:p-10 transition-colors duration-700">
-        {/* Glass card background layer (Allows fixed descendants to stick to viewport window without containing-block traps) */}
-        <div className="absolute inset-0 bg-white/42 dark:bg-slate-900/42 backdrop-blur-3xl border border-white/70 dark:border-white/10 rounded-[2.5rem] sm:rounded-[3.5rem] shadow-[0_30px_90px_-20px_rgba(100,115,150,0.18)] dark:shadow-[0_30px_90px_-20px_rgba(0,0,0,0.7)] pointer-events-none -z-10 transition-colors duration-700" />
-
-        {/* Morphing Navbar: Sits naturally in card header at rest; floats as compact capsule when scrolling */}
-        <Navbar />
-
-        <Hero />
-        <PortfolioSections />
-      </main>
-    </div>
+    <>
+      <noscript dangerouslySetInnerHTML={{ __html: WITHOUT_SCRIPT }} />
+      <Crossing />
+    </>
   );
 }

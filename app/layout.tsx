@@ -1,16 +1,18 @@
 import type { Metadata, Viewport } from "next";
-import "./globals.css";
-import { ThemeProvider } from "@/components/theme-provider";
+import { Anek_Malayalam, Rakkas } from "next/font/google";
+import { PROFILE, SCENES } from "@/components/crossing/content";
+import { SKY_SCRIPT } from "@/components/crossing/daytime";
 
 const siteUrl = "https://www.nadeerep.in";
 
+const rakkas = Rakkas({ weight: "400", subsets: ["latin"], variable: "--font-rakkas" });
+const anek = Anek_Malayalam({ subsets: ["latin"], variable: "--font-anek" });
+
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f8fafc" },
-    { media: "(prefers-color-scheme: dark)", color: "#0b0f19" },
-  ],
+  themeColor: "#a1dae3",
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
 };
 
 export const metadata: Metadata = {
@@ -48,6 +50,8 @@ export const metadata: Metadata = {
     "PostgreSQL Developer",
     "Clean Architecture Flutter",
     "dirham_symbol",
+    "dirham-kit",
+    "UAE Dirham npm package",
     "Dr Plus Home Healthcare",
     "Dr Plus Team",
   ],
@@ -64,10 +68,7 @@ export const metadata: Metadata = {
     },
   },
   verification: {
-    google: [
-      "BNlDQi7oSQEuSt5A02l5HY7xPJcP62plsAL2ktydd30",
-      "BUpT6ky_RDU5c3PEXpDc3eTXmAF8nAK2IXda8VAhciI",
-    ],
+    google: ["BNlDQi7oSQEuSt5A02l5HY7xPJcP62plsAL2ktydd30", "BUpT6ky_RDU5c3PEXpDc3eTXmAF8nAK2IXda8VAhciI"],
   },
   robots: {
     index: true,
@@ -89,9 +90,7 @@ export const metadata: Metadata = {
       { url: "/favicon.ico", sizes: "any" },
     ],
     shortcut: ["/favicon.ico"],
-    apple: [
-      { url: "/apple-icon.png", sizes: "180x180", type: "image/png" },
-    ],
+    apple: [{ url: "/apple-icon.png", sizes: "180x180", type: "image/png" }],
   },
   openGraph: {
     title: "Nadeer E P | Flutter & Full-Stack Developer — Kerala & Dubai",
@@ -101,10 +100,10 @@ export const metadata: Metadata = {
     siteName: "Nadeer E P Portfolio",
     images: [
       {
-        url: "/images/nadeer_front_portrait.jpg",
+        url: "/crossing/share.jpg",
         width: 1200,
-        height: 1200,
-        alt: "Nadeer E P — Flutter & Full-Stack Developer in Kerala & Dubai",
+        height: 630,
+        alt: "Nadeer E P, Flutter and full-stack developer. A wooden ship leaves Kozhikode with app crates on deck.",
       },
       {
         url: "/icon.png",
@@ -121,19 +120,19 @@ export const metadata: Metadata = {
     title: "Nadeer E P | Flutter & Full-Stack Developer — Kerala & Dubai",
     description:
       "Founding Engineer & Full-Stack Flutter Developer based in Kerala & Dubai. Sole engineer behind Dr Plus and creator of dirham_symbol on pub.dev.",
-    images: ["/icon.png"],
+    images: ["/crossing/share.jpg"],
   },
   other: {
     "geo.region": "IN-KL, AE-DU",
     "geo.placename": "Kozhikode, Kerala, India; Dubai, United Arab Emirates",
     "geo.position": "11.2588;75.7804",
-    "ICBM": "11.2588, 75.7804",
+    ICBM: "11.2588, 75.7804",
     "target-country": "IN, AE, US, GB, CA",
-    "coverage": "Worldwide",
-    "distribution": "Global",
-    "rating": "General",
+    coverage: "Worldwide",
+    distribution: "Global",
+    rating: "General",
     "revisit-after": "7 days",
-    "author": "Nadeer E P",
+    author: "Nadeer E P",
   },
 };
 
@@ -155,7 +154,7 @@ const jsonLd = {
       description:
         "Flutter and full-stack developer with over a year of experience building production mobile and web applications using Flutter, Node.js, Next.js, and PostgreSQL. Sole engineer behind Dr Plus production healthcare platform in Dubai and author of dirham_symbol on pub.dev (160/160 pub points).",
       url: siteUrl,
-      image: `${siteUrl}/images/nadeer_front_portrait.jpg`,
+      image: `${siteUrl}${PROFILE.portrait?.picture ?? "/icon.png"}`,
       email: "mailto:nadeerep.dev@gmail.com",
       telephone: "+919207874848",
       nationality: "Indian",
@@ -195,7 +194,7 @@ const jsonLd = {
       ],
       contactPoint: {
         "@type": "ContactPoint",
-        contactType: "Recruitment & Development Inquiries",
+        contactType: "Project inquiries",
         email: "nadeerep.dev@gmail.com",
         telephone: "+919207874848",
         availableLanguage: ["English", "Malayalam", "Hindi"],
@@ -207,6 +206,7 @@ const jsonLd = {
         "https://github.com/nadeerep07",
         "https://www.linkedin.com/in/nadeerep/",
         "https://pub.dev/packages/dirham_symbol",
+        "https://www.npmjs.com/package/dirham-kit",
         "https://play.google.com/store/apps/details?id=com.drplus.homecare.user",
         "https://apps.apple.com/in/app/dr-plus-home-healthcare/id6757393421",
         "https://play.google.com/store/apps/details?id=com.drplus.staff",
@@ -220,11 +220,6 @@ const jsonLd = {
           "@type": "Organization",
           name: "Dr Plus Star Home Healthcare",
           location: "Dubai, UAE",
-        },
-        {
-          "@type": "Organization",
-          name: "Tathkarah Travel & Tourism Pvt. Ltd.",
-          location: "Kuwait / Remote",
         },
       ],
       alumniOf: [
@@ -295,7 +290,8 @@ const jsonLd = {
       "@id": `${siteUrl}/#website`,
       url: siteUrl,
       name: "Nadeer E P | Flutter Developer in Kerala & Dubai",
-      description: "Official portfolio and engineering showcase of Nadeer E P — Founding Engineer & Flutter Developer based in Kozhikode, Kerala and Dubai, UAE.",
+      description:
+        "Official portfolio and engineering showcase of Nadeer E P — Founding Engineer & Flutter Developer based in Kozhikode, Kerala and Dubai, UAE.",
       publisher: {
         "@id": `${siteUrl}/#person`,
       },
@@ -328,7 +324,8 @@ const jsonLd = {
             itemOffered: {
               "@type": "Service",
               name: "Turnkey Mobile App Development (iOS & Android)",
-              description: "End-to-end Flutter engineering taking products from idea to App Store and Google Play launch.",
+              description:
+                "End-to-end Flutter engineering taking products from idea to App Store and Google Play launch.",
             },
           },
           {
@@ -336,7 +333,8 @@ const jsonLd = {
             itemOffered: {
               "@type": "Service",
               name: "Full-Stack Web & SaaS Platforms",
-              description: "Production Next.js, Node.js, and PostgreSQL web platforms built for speed and scale.",
+              description:
+                "Production Next.js, Node.js, and PostgreSQL web platforms built for speed and scale.",
             },
           },
           {
@@ -344,7 +342,8 @@ const jsonLd = {
             itemOffered: {
               "@type": "Service",
               name: "Backend APIs & Payment Gateway Integration",
-              description: "REST APIs with UAE and India payment gateway integrations (Urban Ledger, Tap, Razorpay).",
+              description:
+                "REST APIs with UAE and India payment gateway integrations (Urban Ledger, Tap, Razorpay).",
             },
           },
         ],
@@ -361,44 +360,12 @@ const jsonLd = {
     },
     {
       "@type": "BreadcrumbList",
-      itemListElement: [
-        {
-          "@type": "ListItem",
-          position: 1,
-          name: "Home",
-          item: siteUrl,
-        },
-        {
-          "@type": "ListItem",
-          position: 2,
-          name: "About",
-          item: `${siteUrl}#about`,
-        },
-        {
-          "@type": "ListItem",
-          position: 3,
-          name: "Services",
-          item: `${siteUrl}#services`,
-        },
-        {
-          "@type": "ListItem",
-          position: 4,
-          name: "Work",
-          item: `${siteUrl}#work`,
-        },
-        {
-          "@type": "ListItem",
-          position: 5,
-          name: "Process",
-          item: `${siteUrl}#process`,
-        },
-        {
-          "@type": "ListItem",
-          position: 6,
-          name: "Contact",
-          item: `${siteUrl}#contact`,
-        },
-      ],
+      itemListElement: SCENES.map(({ id, label }, i) => ({
+        "@type": "ListItem",
+        position: i + 1,
+        name: label,
+        item: i ? `${siteUrl}#${id}` : siteUrl,
+      })),
     },
     {
       "@type": "SoftwareApplication",
@@ -414,7 +381,7 @@ const jsonLd = {
         "@id": `${siteUrl}/#person`,
       },
       description:
-        "Production consumer healthcare application in Dubai for doctor home visits, nurse appointments, AWS S3 lab report delivery, and secure payments across iOS and Android.",
+        "Home healthcare app for patients in Dubai: nurses, doctor visits and blood tests at home. Live on iOS and Android.",
     },
     {
       "@type": "SoftwareApplication",
@@ -430,19 +397,35 @@ const jsonLd = {
         "@id": `${siteUrl}/#person`,
       },
       description:
-        "Production Flutter healthcare staff app with Node.js APIs, biometric attendance, GPS clock-in, and full release ownership across app stores.",
+        "The staff app of Dr Plus, for nurses and doctors. Built with Flutter, live on iOS and Android.",
     },
     {
-      "@type": "SoftwareApplication",
+      "@type": "SoftwareSourceCode",
       name: "dirham_symbol",
-      operatingSystem: "Cross-platform",
-      applicationCategory: "DeveloperApplication",
+      programmingLanguage: "Dart",
+      runtimePlatform: "Flutter",
+      codeRepository: "https://github.com/nadeerep07/dirham-symbol",
+      license: "https://opensource.org/license/mit",
       url: "https://pub.dev/packages/dirham_symbol",
       author: {
         "@id": `${siteUrl}/#person`,
       },
       description:
         "Open-source Flutter/Dart package for standardized UAE Dirham (AED) currency symbol formatting with 160/160 pub points on pub.dev.",
+    },
+    {
+      "@type": "SoftwareSourceCode",
+      name: "dirham-kit",
+      programmingLanguage: "JavaScript",
+      codeRepository: "https://github.com/nadeerep07/dirham-kit",
+      license: "https://opensource.org/license/mit",
+      url: "https://www.npmjs.com/package/dirham-kit",
+      sameAs: "https://nadeerep07.github.io/dirham-kit/",
+      author: {
+        "@id": `${siteUrl}/#person`,
+      },
+      description:
+        "Open-source npm package that formats and parses UAE Dirham (AED) amounts, calculates in exact fils, and includes React and Next.js components.",
     },
     {
       "@type": "SoftwareApplication",
@@ -453,7 +436,8 @@ const jsonLd = {
       author: {
         "@id": `${siteUrl}/#person`,
       },
-      description: "Polished financial technology web product engineered with Next.js and fluid interactions.",
+      description:
+        "Website for a finance advisory firm in Sharjah, built with Next.js, React and TypeScript.",
     },
     {
       "@type": "SoftwareApplication",
@@ -464,7 +448,8 @@ const jsonLd = {
       author: {
         "@id": `${siteUrl}/#person`,
       },
-      description: "Corporate platform for Dubai-based technology enterprise showcasing digital solutions.",
+      description:
+        "Website for a Dubai company that installs and supports IT and building systems, built with Next.js.",
     },
     {
       "@type": "SoftwareApplication",
@@ -480,13 +465,14 @@ const jsonLd = {
     {
       "@type": "SoftwareApplication",
       name: "QuickPitch",
-      operatingSystem: "Android, iOS",
+      operatingSystem: "Android",
       applicationCategory: "BusinessApplication",
       url: "https://play.google.com/store/apps/details?id=com.quickpitch",
       author: {
         "@id": `${siteUrl}/#person`,
       },
-      description: "Two-sided Flutter service marketplace with Google Maps integration and Razorpay payments.",
+      description:
+        "Two-sided Flutter service marketplace with Google Maps integration and Razorpay payments.",
     },
     {
       "@type": "SoftwareApplication",
@@ -497,7 +483,8 @@ const jsonLd = {
       author: {
         "@id": `${siteUrl}/#person`,
       },
-      description: "Offline-first retail billing and inventory management POS application built on local Hive database.",
+      description:
+        "Offline-first retail billing and inventory management POS application built on local Hive database.",
     },
   ],
 };
@@ -508,22 +495,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="scroll-smooth" suppressHydrationWarning>
+    <html lang="en" className={`${rakkas.variable} ${anek.variable}`} suppressHydrationWarning>
       <head>
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-        />
+        <script dangerouslySetInnerHTML={{ __html: SKY_SCRIPT }} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       </head>
-      <body className="font-sans antialiased text-slate-800 dark:text-slate-100 min-h-screen">
-        <ThemeProvider
-          attribute="class"
-          defaultTheme="light"
-          enableSystem
-        >
-          {children}
-        </ThemeProvider>
-      </body>
+      <body>{children}</body>
     </html>
   );
 }

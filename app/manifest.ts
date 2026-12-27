@@ -8,8 +8,8 @@ export default function manifest(): MetadataRoute.Manifest {
       "Official portfolio of Nadeer E P — Founding Engineer, Flutter & Full-Stack Developer based in Kerala, India and Dubai, UAE.",
     start_url: "/",
     display: "standalone",
-    background_color: "#f8fafc",
-    theme_color: "#0f172a",
+    background_color: "#a9ddd3",
+    theme_color: "#0b2f3a",
     icons: [
       {
         src: "/icon-48.png",
@@ -39,4 +39,3 @@ export default function manifest(): MetadataRoute.Manifest {
     ],
   };
 }
-
