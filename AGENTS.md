@@ -215,7 +215,7 @@ Show these apart from the apps, never as an app in a phone (owner's decision, 27
 ---
 
 ## 11. Full Rebuild v2: The Crossing
-* **Status (28 Dec 2026):** The owner picked direction **B, The crossing**, said **start**, and approved publishing on 28 Dec 2026. Every push to the main branch goes live on `https://www.nadeerep.in/`. The page is tested in Chrome only since the sailing was added. The version before that was also tested in Safari on simulated iPhones. A test on a real phone is still missing.
+* **Status (28 Dec 2026):** The owner picked direction **B, The crossing**, said **start**, and approved publishing on 28 Dec 2026. It is live on `https://www.nadeerep.in/`. Vercel did not react to the push to the main branch, probably because the GitHub repository was renamed to `portfolio-web`, so the page was deployed with the Vercel command (`vercel deploy --prod`). Until the repository is connected again in the Vercel project `nadeerep` (Settings, Git), a push does not go live by itself. The page is tested in Chrome only since the sailing was added. The version before that was also tested in Safari on simulated iPhones. A test on a real phone is still missing.
 * **Request:** Rebuild the page completely. The old design felt outdated. The new page must be fully interactive, suit a software engineer, and use 3D effects where possible.
 * **Direction: B, The crossing.** A wooden Beypore ship carries the projects from Kozhikode to Dubai through nine scenes. Directions A (Out of the phone) and C (Off the shirt) are not used.
   1. **Home:** The ship leaves Kozhikode with seven crates on deck, one for each app or website. Visitors drag to look around it.
